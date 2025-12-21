@@ -1,0 +1,334 @@
+#include "TestVectDraw.h"
+
+#include "batch/BatchRenderer.h"
+#include "imgui/imgui.h"
+
+#include "glm/glm.hpp"
+#include "glm/gtc/matrix_transform.hpp"
+
+#include <iostream>
+#include <array>
+
+namespace test {
+
+    float xVD = 0.0f, yVD = 0.0f;
+
+    const size_t MaxCount = 2000;
+    const size_t MaxVertexCount = MaxCount * 4;
+    const size_t MaxIndexCount = MaxCount * 6;
+    const float gW = 50;
+    const float gH = 50;
+
+    void TestVectDraw::DrawGridPoints()
+    {
+        float r = 1.0f; float g = 1.0f; float b = 1.0f; float a = 1.0f;
+        int rows = 1920 / gW + 1;   int cols = 1080 / gH + 1;
+        for (int i = 0; i < rows; i++)
+        {
+            for (int j = 0; j < cols; j++)
+            {
+                points.push_back(BatchVertex{
+                { gW * i + gW/2, gH * j + gH/2, 0.0f},
+                { r, g, b, a },
+                {0.0f, 0.0f}, { 0.0f, 0.0f, 0.0f }
+                    });
+                
+            }
+        }
+    }
+
+    void TestVectDraw::DrawLine(float x1, float y1, float x2, float y2)
+    {
+        int i1 = int(x1 / gW);
+        int j1 = int(y1 / gH);
+        int i2 = int(x2 / gW);
+        int j2 = int(y2 / gH);
+
+        n_lines += 1;
+        m_grid[i1][j1] = false;
+        m_grid[i2][j2] = false;
+
+        std::cout << "G: " << gW << "," << gH << std::endl;
+
+        float r = m_dimensions[0]; float g = m_dimensions[1]; float b = m_dimensions[2]; float a = 1.0f;
+
+        m_nSectors = glm::max(m_nSectors, m_sectorID);
+
+        float px1 = gW * i1 + gW / 2, py1 = gH * j1 + gH / 2;
+        float px2 = gW * i2 + gW / 2, py2 = gH * j2 + gH / 2;
+
+        lines.push_back(BatchVertex{
+            { px1, py1, 0.0f}, 
+            { r, g, b, a },
+            {m_heights[0], m_heights[1]}, 
+            {float(m_sectorID), m_sectorFloor, 0.0f} 
+            });
+        lines.push_back(BatchVertex{
+            { px2, py2, 0.0f },
+            { r, g, b, a },
+            {m_heights[0], m_heights[1]}, 
+            { float(m_sectorID), m_sectorFloor, 0.0f}
+            });
+
+        /* Create Normal guide lines (right->left = down, left->right = up) */
+        n_normalLines += 1;
+
+        glm::vec3 norm = glm::normalize(glm::cross(
+            glm::vec3(px1 - px2, py1 - py2, 0.0f),
+            glm::vec3(px2 - px2, py2 - py2, 1.0f)));
+
+        glm::vec3 mid = glm::vec3(abs(px2 + px1) / 2, abs(py2 + py1) / 2, 0.0f);
+
+        normalLines.push_back(BatchVertex{
+            { 10*norm.x+mid.x, 10*norm.y+mid.y, 0.0f },
+            { r, g, b, a },
+            {m_heights[0], m_heights[1]},
+            { float(m_sectorID), m_sectorFloor, 0.0f}
+            });
+
+        normalLines.push_back(BatchVertex{
+            { mid.x, mid.y, 0.0f },
+            { r, g, b, a },
+            {m_heights[0], m_heights[1]},
+            { float(m_sectorID), m_sectorFloor, 0.0f}
+            });
+    }
+
+    void TestVectDraw::CreateLine()
+    {
+        /* Get mouse position */
+        xVD = ImGui::GetIO().MousePos.x;
+        yVD = m_height - ImGui::GetIO().MousePos.y;
+        int i = int(xVD / gW);
+        int j = int(yVD / gH);
+        /* Delete last line */
+        if (ImGui::GetIO().KeyCtrl && ImGui::GetIO().MouseReleased[1])
+        {
+            if (n_lines != 0)
+            {
+                n_lines--;
+                lines.pop_back();
+                lines.pop_back();
+                n_normalLines--;
+                normalLines.pop_back();
+                normalLines.pop_back();
+            }
+        }
+        /* Check first or second click (they must be on different tiles) */
+        if (ImGui::GetIO().MouseReleased[1] && !m_grid[i][j])
+        {
+            m_grid[i][j] = true;
+            if (x1 == -1 && y1 == -1)
+            {
+                x1 = xVD;   y1 = yVD;   // Set pos1
+                std::cout << "Coords: " << i << "," << j << std::endl;
+            }
+            else
+            {
+                x2 = xVD;   y2 = yVD;   // Set pos2
+                std::cout << "Coords: " << i << "," << j << std::endl;
+            }
+        }
+        /* If pos2 is set, Draw the line and reset everything */
+        if (x2 != -1 && y2 != -1)
+        {
+            DrawLine(x1, y1, x2, y2);
+            x1 = -1;   y1 = -1;
+            x2 = -1;   y2 = -1;
+        }
+    }
+
+    void TestVectDraw::SaveLines()
+    {
+        file.close();
+        std::string path = m_path;
+        path += m_filename;
+        file = std::ofstream(path.c_str());
+        float r, g, b, a = 1.0f;
+        float sectorID, sectorFloor, min_h, max_h;
+        float px1, py1;
+        float px2, py2;
+        // Save number of sectors:
+        file << "N sectors: " << std::endl;
+        file << std::to_string(m_nSectors) << std::endl;
+        /* Save all the lines in groups of 2 points */
+        for (unsigned int i = 0; i < lines.size(); i += 2)
+        {
+            r = lines[i].Color.r;   g = lines[i].Color.g;   b = lines[i].Color.b;
+            sectorID = lines[i].Normal.x;   sectorFloor = lines[i].Normal.y;   
+            min_h = lines[i].Texture.x;     max_h = lines[i].Texture.y;
+            px1 = (lines[i].Position.x - gW/2) / gW;        py1 = (lines[i].Position.y - gH/2) / gH;
+            px2 = (lines[i+1].Position.x - gW / 2) / gW;    py2 = (lines[i+1].Position.y - gH / 2) / gH;
+
+            // Save line:   Color, Sector, Position
+            file << "W: " << std::endl;
+            // Color:   R, G, B, a
+            file << "C:" << std::endl;
+            file << std::to_string(r) << " " << std::to_string(g) << " " << std::to_string(b) << std::endl;
+            // Sector:  sectorID, min height, max height
+            file << "S:" << std::endl;
+            file << std::to_string(sectorID) << " " << std::to_string(sectorFloor) << " " << std::to_string(min_h) << " " << std::to_string(max_h) << std::endl;
+            // Pos:     p.x, py
+            file << "P1:" << std::endl;
+            file << std::to_string(px1) << " " << std::to_string(py1) << std::endl;;
+            file << "P2:" << std::endl;
+            file << std::to_string(px2) << " " << std::to_string(py2) << std::endl;;
+        }
+    }
+
+    TestVectDraw::TestVectDraw()
+        : m_Proj(glm::ortho(0.0f, 960.0f, 0.0f, 540.0f, -1.0f, 1.0f)),
+        m_View(glm::translate(glm::mat4(1.0f), glm::vec3(0, 0, 0))),
+        m_translationA(1, 1, 0)
+    {
+        /* Init grid variables */
+        int rows = 1920 / gW + 1;   int cols = 1080 / gH + 1;
+        for (int i = 0; i < rows; i++)
+        {
+            std::vector<bool> aux;
+            for (int j = 0; j < cols; j++)
+            {
+                aux.push_back(false);
+            }
+            m_grid.push_back(aux);
+        }
+        DrawGridPoints();
+
+        /* Set up of OpenGL flags */
+        GLCall(glEnable(GL_BLEND));
+        GLCall(glDisable(GL_DEPTH_TEST));
+        GLCall(glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA));
+
+        unsigned int offset = 0;
+
+        /* Set up point index buffer */
+        unsigned int pointIndices[MaxIndexCount];
+        for (size_t i = 0; i < MaxIndexCount; i += 6)
+        {
+            pointIndices[i + 0] = 0 + offset;
+            pointIndices[i + 1] = 1 + offset;
+            pointIndices[i + 2] = 2 + offset;
+
+            pointIndices[i + 3] = 2 + offset;
+            pointIndices[i + 4] = 3 + offset;
+            pointIndices[i + 5] = 0 + offset;
+
+            offset += 4;
+        }
+        m_PointsIndexBuffer = std::make_unique<BatchIndexBuffer>(pointIndices, MaxIndexCount);
+        /* Set up lines index buffer */
+        offset = 0;
+
+        unsigned int linesIndices[MaxIndexCount];
+        for (size_t i = 0; i < MaxIndexCount; i += 2)
+        {
+            linesIndices[i + 0] = 0 + offset;
+            linesIndices[i + 1] = 1 + offset;
+
+            offset += 2;
+        }
+        m_LinesIndexBuffer = std::make_unique<BatchIndexBuffer>(linesIndices, MaxIndexCount);
+        /* Set up of vertex buffer */
+        m_VertexBuffer = std::make_unique<BatchVertexBuffer>(MaxVertexCount);
+        /* Set up of vertex buffer layout */
+        BatchVertexBufferLayout layout;
+        layout.Push<float>(3);
+        layout.Push<float>(4);
+        layout.Push<float>(2);
+        layout.Push<float>(3);
+        /* Set up of vertex array (bind vb and layout together) */
+        m_VAO = std::make_unique<BatchVertexArray>();
+        m_VAO->AddBuffer(*m_VertexBuffer, layout);
+        /* Set up shader(s) */
+        m_Shader = std::make_unique<Shader>("./res/shaders/2D.shader");
+        m_Shader->Bind();
+    }
+
+    TestVectDraw::~TestVectDraw()
+    {
+        m_PointsIndexBuffer->Unbind();
+        m_LinesIndexBuffer->Unbind();
+        m_VertexBuffer->Unbind();
+        m_VAO->Unbind();
+        m_Shader->Unbind();
+    }
+
+    void TestVectDraw::OnWindowUpdate(float width, float height)
+    {
+        m_Proj = glm::ortho(0.0f, width, 0.0f, height, -1.0f, 1.0f);
+        m_width = width;    m_height = height;
+    }
+
+    void TestVectDraw::OnUpdate(float deltaTime)
+    {
+    }
+
+    void TestVectDraw::OnRender()
+    {
+        /* Reset the needed OpenGL flags */
+        GLCall(glClearColor(0.0f, 0.0f, 0.0f, 0.0f));
+        GLCall(glClear(GL_COLOR_BUFFER_BIT));
+
+        CreateLine();
+
+        //m_LinesIndexBuffer->SetCount(n_lines * 2);
+        /* Define test renderer */
+        BatchRenderer renderer;
+
+        /* Uniforms + Draw call */
+        /* Draw guide points */
+        {
+            glm::mat4 model = glm::translate(glm::mat4(1.0f), m_translationA);
+            glm::mat4 mvp = m_Proj * m_View * model;
+            //proj = glm::ortho(-2.0f + cos(r), 2.0f + cos(r), -1.5f + sin(r), 1.5f + sin(r), -1.0f, 1.0f);
+            m_Shader->Bind();
+            m_Shader->SetUniformMat4f("u_MVP", mvp);
+
+            m_VertexBuffer->Bind(points);
+            renderer.Draw(GL_POINTS, *m_VAO, *m_PointsIndexBuffer, *m_Shader);
+        }
+        /* Draw wall lines */
+        {
+            m_LinesIndexBuffer->SetCount(n_lines * 2);
+            glm::mat4 model = glm::translate(glm::mat4(1.0f), m_translationA);
+            glm::mat4 mvp = m_Proj * m_View * model;
+            //proj = glm::ortho(-2.0f + cos(r), 2.0f + cos(r), -1.5f + sin(r), 1.5f + sin(r), -1.0f, 1.0f);
+            m_Shader->Bind();
+            m_Shader->SetUniformMat4f("u_MVP", mvp);
+
+            m_VertexBuffer->Bind(lines);
+            renderer.Draw(GL_LINES, *m_VAO, *m_LinesIndexBuffer, *m_Shader);
+        }
+        /* Draw Normal guide lines */
+        {
+            m_LinesIndexBuffer->SetCount(n_normalLines * 2);
+            glm::mat4 model = glm::translate(glm::mat4(1.0f), m_translationA);
+            glm::mat4 mvp = m_Proj * m_View * model;
+            //proj = glm::ortho(-2.0f + cos(r), 2.0f + cos(r), -1.5f + sin(r), 1.5f + sin(r), -1.0f, 1.0f);
+            m_Shader->Bind();
+            m_Shader->SetUniformMat4f("u_MVP", mvp);
+
+            m_VertexBuffer->Bind(normalLines);
+            renderer.Draw(GL_LINES, *m_VAO, *m_LinesIndexBuffer, *m_Shader);
+        }
+    }
+
+    void TestVectDraw::OnImGuiRender()
+    {
+        //ImGui::SliderFloat("Translation X", &xVD, 0.0f, 960.0f);
+        //ImGui::SliderFloat("Translation Y", &yVD, 0.0f, 540.0f);
+        ImGui::SliderFloat3("Color/Wall dimensions", m_dimensions, 0.0f, 1.0f);
+        ImGui::InputFloat("Sector Min Height", &m_heights[0]);
+        ImGui::InputFloat("Sector Max Height", &m_heights[1]);
+        ImGui::InputInt("Sector ID", &m_sectorID);
+        ImGui::InputFloat("Sector Floor", &m_sectorFloor);
+        ImGui::InputText("Filename", m_filename, 50);
+        if (ImGui::Button("Save"))
+        {
+            if (m_filename != "")
+                SaveLines();
+        }
+        ImGui::Text("This vecto-map will generate %i vertex", n_lines * 4);
+        ImGui::Text("Application average %.3f ms/frame (%.1f FPS)", 1000.0f / ImGui::GetIO().Framerate, ImGui::GetIO().Framerate);
+    }
+}

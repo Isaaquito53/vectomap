@@ -1,0 +1,2 @@
+- Delete .libs from lib folders
+- Finish the README.md
