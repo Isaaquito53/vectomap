@@ -1,2 +1,3 @@
+- Download the repo from github and do some test
 - Delete .libs from lib folders
 - Finish the README.md

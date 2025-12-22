@@ -170,9 +170,106 @@ namespace test {
             file << std::to_string(sectorID) << " " << std::to_string(sectorFloor) << " " << std::to_string(min_h) << " " << std::to_string(max_h) << std::endl;
             // Pos:     p.x, py
             file << "P1:" << std::endl;
-            file << std::to_string(px1) << " " << std::to_string(py1) << std::endl;;
+            file << std::to_string(px1) << " " << std::to_string(py1) << std::endl;
             file << "P2:" << std::endl;
-            file << std::to_string(px2) << " " << std::to_string(py2) << std::endl;;
+            file << std::to_string(px2) << " " << std::to_string(py2) << std::endl;
+        }
+    }
+
+    std::vector<std::string> TestVectDraw::recursiveSearch(std::string numbers)
+    {
+        bool space = false;
+        int i = 0;
+        std::vector<std::string> nums;
+        std::string num;
+        while (!space && i < numbers.size())
+        {
+            if (numbers[i] == ' ')
+                space = true;
+            else
+                num.push_back(numbers[i]);
+            i++;
+        }
+        nums.push_back(num);
+        if (i != numbers.size())
+        {
+            std::vector<std::string> next_nums = recursiveSearch(numbers.erase(0, i));
+            for (std::string next_num : next_nums)
+                nums.push_back(next_num);
+        }
+
+        return nums;
+    }
+
+    void TestVectDraw::LoadLines()
+    {
+        n_lines = 0;
+        n_normalLines = 0;
+        lines.clear();
+        normalLines.clear();
+
+        std::string path = m_path;
+        path += m_filename;
+        std::ifstream stream(path.c_str());
+
+        Vec2 p1, p2;
+        std::string line;
+        while (getline(stream, line))
+        {
+            /*
+            N sectors # Number of sectors
+            float(nSectors)
+            W: # Wall
+            C: # Color
+            float(R), float(G), float(B), float(a) -> m_dimensions
+            S: # Sector
+            float(sectorID),float(sectorFloor), float(min_h), float(max_h) -> m_sectorID, m_sectorFloor, m_heights
+            P1: # Point1
+            float(x), float(z)
+            P2: # Point2
+            float(x), float(z)
+            W:...
+            */
+        
+            if (line.find("N sec") != std::string::npos)
+            {
+                getline(stream, line);
+                m_nSectors = std::stoi(line);
+            }
+            else if (line.find("W") != std::string::npos)
+            {
+                getline(stream, line);
+                if (line.find("C") != std::string::npos)
+                {
+                    getline(stream, line);
+                    std::vector<std::string> color = recursiveSearch(line);
+                    m_dimensions[0] = std::stof(color[0]);  m_dimensions[1] = std::stof(color[1]); m_dimensions[2] = std::stof(color[2]);
+                }
+                getline(stream, line);
+                if (line.find("S") != std::string::npos)
+                {
+                    getline(stream, line);
+                    std::vector<std::string> sector = recursiveSearch(line);
+                    m_sectorID = std::stoi(sector[0]);    m_sectorFloor = std::stof(sector[1]);
+                    m_heights[0] = std::stof(sector[2]);  m_heights[1] = std::stof(sector[3]);
+                }
+                getline(stream, line);
+                if (line.find("P1") != std::string::npos)
+                {
+                    getline(stream, line);
+                    std::vector<std::string> pos = recursiveSearch(line);
+                    p1.x = std::stof(pos[0]);   p1.y = std::stof(pos[1]);
+                }
+                getline(stream, line);
+                if (line.find("P2") != std::string::npos)
+                {
+                    getline(stream, line);
+                    std::vector<std::string> pos = recursiveSearch(line);
+                    p2.x = std::stof(pos[0]);   p2.y = std::stof(pos[1]);
+                }
+                // The points are saved as world coords, that why it has to be multiplied by the amount of width/height of the current "tile"
+                DrawLine(p1.x * gW, p1.y * gH, p2.x * gW, p2.y * gH);
+            }
         }
     }
 
@@ -323,10 +420,15 @@ namespace test {
         ImGui::InputInt("Sector ID", &m_sectorID);
         ImGui::InputFloat("Sector Floor", &m_sectorFloor);
         ImGui::InputText("Filename", m_filename, 50);
-        if (ImGui::Button("Save"))
+        if (ImGui::Button("Save Map"))
         {
             if (m_filename != "")
                 SaveLines();
+        }
+        if (ImGui::Button("Open Map"))
+        {
+            if (m_filename != "")
+                LoadLines();
         }
         ImGui::Text("This vecto-map will generate %i vertex", n_lines * 4);
         ImGui::Text("Application average %.3f ms/frame (%.1f FPS)", 1000.0f / ImGui::GetIO().Framerate, ImGui::GetIO().Framerate);

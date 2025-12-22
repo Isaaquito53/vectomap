@@ -20,6 +20,8 @@ namespace test {
 		void DrawLine(float x1, float y1, float x2, float y2);
 		void CreateLine();
 		void SaveLines();
+		std::vector<std::string> recursiveSearch(std::string numbers);
+		void LoadLines();
 
 		void OnWindowUpdate(float width, float height) override;
 		void OnUpdate(float deltaTime) override;
@@ -52,6 +54,6 @@ namespace test {
 
 		std::ofstream file;
 		char m_path[500] = "./res/";
-		char m_filename[500];
+		char m_filename[500] = "";
 	};
 }
