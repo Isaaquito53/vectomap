@@ -23,10 +23,11 @@ vendor/bin/premake
 Onec you have generated the projects and solution, you can follow the next steps:
 
 1. Double-click on the new *vectomap.sln* to open the solution of vectomap.
-2. You will need to **compile twice the _vectomap_ project**.
-3. Click on the **VisualStudio Debug** button.
-4. You will see that a new GLFW window is opened. This window show an ImGui interface with a test button.
-5. Click the button and enjoy **vectomap**!
+2. Define _vectomap_ as **starting project**, by right-clicking on the **_vectomap_ project**.
+3. You will need to **compile twice the _vectomap_ project**.
+4. Click on the **VisualStudio Debug** button.
+5. You will see that a new GLFW window is opened. This window show an ImGui interface with a test button.
+6. Click the button and enjoy **vectomap**!
 
 ---
 
