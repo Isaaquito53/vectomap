@@ -24,37 +24,8 @@
 #include "app_tests/TestVectDraw.h"
 #include <string>
 
-std::vector<std::string> recursiveSearch(std::string numbers)
-{
-    bool space = false;
-    int i = 0;
-    std::vector<std::string> nums;
-    std::string num;
-    while (!space && i < numbers.size())
-    {
-        if (numbers[i] == ' ')
-            space = true;
-        else
-            num.push_back(numbers[i]);
-        i++;
-    }
-    nums.push_back(num);
-    if (i != 1)
-    {
-        std::vector<std::string> next_nums = recursiveSearch(numbers.erase(0, i));
-        for (std::string next_num : next_nums)
-            nums.push_back(next_num);
-    }
-
-    return nums;
-}
-
 int main(void)
 {
-    std::vector<std::string> nums = recursiveSearch("5 4 3 2 1");
-    for (int i = 0; i < nums.size(); i++)
-        std::cout << nums[i] << std::endl;
-
     GLFWwindow* window;
     float delta, lastFrame = 0.0f, currentFrame = 0.0f;
 
@@ -67,7 +38,7 @@ int main(void)
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 
     /* Create a windowed mode window and its OpenGL context */
-    window = glfwCreateWindow(960, 540, "Hello World", NULL, NULL);
+    window = glfwCreateWindow(960, 540, "vectomap", NULL, NULL);
     if (!window)
     {
         glfwTerminate();

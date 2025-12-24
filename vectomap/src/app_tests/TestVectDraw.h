@@ -38,13 +38,19 @@ namespace test {
 		glm::vec3 m_translationA;
 
 		std::vector<BatchVertex> points;
+		std::vector<unsigned int> m_pointsIndices;
 		std::vector<BatchVertex> lines;
+		std::vector<unsigned int> m_linesIndices; // Order of vertices to draw
 		std::vector<BatchVertex> normalLines; // used to draw the normal dir of the actual lines
+		std::vector<unsigned int> m_normalLinesIndices;
 
 		float m_width, m_height;
 		unsigned int n_lines = 0;
 		unsigned int n_normalLines = 0;
-		std::vector<std::vector<bool>> m_grid;
+		std::vector<std::vector<bool>> m_gridClick;
+		std::vector<std::vector<int>> m_gridIBO;
+		int m_gridIndex = 0;
+		bool m_newVertex = false;
 		float x1=-1, y1=-1, x2=-1, y2=-1;
 		float m_dimensions[3] = {1.0f, 1.0f, 1.0f};
 		float m_heights[2] = { 0.0f, 5.0f };
