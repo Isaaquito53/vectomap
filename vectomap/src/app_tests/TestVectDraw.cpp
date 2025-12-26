@@ -16,8 +16,8 @@ namespace test {
     const size_t MaxCount = 2000;
     const size_t MaxVertexCount = MaxCount * 4;
     const size_t MaxIndexCount = MaxCount * 6;
-    const float gW = 50;
-    const float gH = 50;
+    const float gW = 35;
+    const float gH = 35;
 
     void TestVectDraw::DrawGridPoints()
     {
@@ -60,26 +60,26 @@ namespace test {
         /* P1 */
         if (m_gridIBO[i1][j1] == -1 || m_newVertex)
         {
-            m_gridIBO[i1][j1] = m_gridIndex;
-            m_gridIndex++;
             lines.push_back(BatchVertex{
                 { px1, py1, 0.0f},
                 { r, g, b, a },
                 {m_heights[0], m_heights[1]},
-                {float(m_sectorID), m_sectorFloor, 0.0f}
+                {float(m_sectorID), m_sectorFloor, m_sectorCeiling}
                 });
+            m_gridIBO[i1][j1] = m_gridIndex;
+            m_gridIndex++;
         }
         /* P2 */
         if (m_gridIBO[i2][j2] == -1 || m_newVertex)
         {
-            m_gridIBO[i2][j2] = m_gridIndex;
-            m_gridIndex++;
             lines.push_back(BatchVertex{
                 { px2, py2, 0.0f },
                 { r, g, b, a },
                 {m_heights[0], m_heights[1]},
-                { float(m_sectorID), m_sectorFloor, 0.0f}
+                { float(m_sectorID), m_sectorFloor, m_sectorCeiling}
                 });
+            m_gridIBO[i2][j2] = m_gridIndex;
+            m_gridIndex++;
         }
 
         m_linesIndices.push_back(m_gridIBO[i1][j1]);
@@ -182,6 +182,29 @@ namespace test {
         }
     }
 
+    void TestVectDraw::Clear()
+    {
+        /* Set up draw index grid */
+        m_gridIBO.clear();
+        int rows = 1920 / gW + 1;   int cols = 1080 / gH + 1;
+        for (int i = 0; i < rows; i++)
+        {
+            std::vector<int> aux;
+            for (int j = 0; j < cols; j++)
+            {
+                aux.push_back(-1);
+            }
+            m_gridIBO.push_back(aux);
+        }
+        n_lines = 0;
+        n_normalLines = 0;
+        m_gridIndex = 0;
+        lines.clear();
+        m_linesIndices.clear();
+        normalLines.clear();
+        m_normalLinesIndices.clear();
+    }
+
     void TestVectDraw::SaveLines()
     {
         file.close();
@@ -189,10 +212,12 @@ namespace test {
         path += m_filename;
         file = std::ofstream(path.c_str());
         float r, g, b, a = 1.0f;
-        float sectorID, sectorFloor, min_h, max_h;
-        float px1, py1;
+        float sectorID, sectorFloor, sectorCeiling, min_h, max_h;
+        float px1, py1, indexVBO1;
         float px2, py2;
         // Save number of sectors:
+        file << "N points: " << std::endl;
+        file << std::to_string(lines.size() * 4) << std::endl;
         file << "N sectors: " << std::endl;
         file << std::to_string(m_nSectors) << std::endl;
         /* Save all the lines in groups of 2 points */
@@ -202,9 +227,9 @@ namespace test {
             unsigned int ind = m_linesIndices[i];
             unsigned int ind2 = m_linesIndices[i+1];
             r = lines[ind].Color.r;   g = lines[ind].Color.g;   b = lines[ind].Color.b;
-            sectorID = lines[ind].Normal.x;   sectorFloor = lines[ind].Normal.y;
+            sectorID = lines[ind].Normal.x;   sectorFloor = lines[ind].Normal.y;    sectorCeiling = lines[ind].Normal.z;
             min_h = lines[ind].Texture.x;     max_h = lines[ind].Texture.y;
-            px1 = (lines[ind].Position.x - gW/2) / gW;        py1 = (lines[ind].Position.y - gH/2) / gH;
+            px1 = (lines[ind].Position.x - gW/2) / gW;       py1 = (lines[ind].Position.y - gH/2) / gH;
             px2 = (lines[ind2].Position.x - gW / 2) / gW;    py2 = (lines[ind2].Position.y - gH / 2) / gH;
 
             // Save line:   Color, Sector, Position
@@ -212,14 +237,15 @@ namespace test {
             // Color:   R, G, B, a
             file << "C:" << std::endl;
             file << std::to_string(r) << " " << std::to_string(g) << " " << std::to_string(b) << std::endl;
-            // Sector:  sectorID, min height, max height
+            // Sector:  sectorID, sectorFloor, sectorCeiling, min height, max height
             file << "S:" << std::endl;
-            file << std::to_string(sectorID) << " " << std::to_string(sectorFloor) << " " << std::to_string(min_h) << " " << std::to_string(max_h) << std::endl;
-            // Pos:     p.x, py
+            file << std::to_string(sectorID) << " " << std::to_string(sectorFloor) << " " << std::to_string(sectorCeiling) << " ";
+            file << std::to_string(min_h) << " " << std::to_string(max_h) << std::endl;
+            // Pos:     p.x, py, indexVBO
             file << "P1:" << std::endl;
-            file << std::to_string(px1) << " " << std::to_string(py1) << std::endl;
+            file << std::to_string(px1) << " " << std::to_string(py1) << " " << std::to_string(ind) << std::endl;
             file << "P2:" << std::endl;
-            file << std::to_string(px2) << " " << std::to_string(py2) << std::endl;
+            file << std::to_string(px2) << " " << std::to_string(py2) << " " << std::to_string(ind2) << std::endl;
         }
     }
 
@@ -250,25 +276,7 @@ namespace test {
 
     void TestVectDraw::LoadLines()
     {
-        /* Set up draw index grid */
-        m_gridIBO.clear();
-        int rows = 1920 / gW + 1;   int cols = 1080 / gH + 1;
-        for (int i = 0; i < rows; i++)
-        {
-            std::vector<int> aux;
-            for (int j = 0; j < cols; j++)
-            {
-                aux.push_back(-1);
-            }
-            m_gridIBO.push_back(aux);
-        }
-        n_lines = 0;
-        n_normalLines = 0;
-        m_gridIndex = 0;
-        lines.clear();
-        m_linesIndices.clear();
-        normalLines.clear();
-        m_normalLinesIndices.clear();
+        Clear();
 
         std::string path = m_path;
         path += m_filename;
@@ -285,7 +293,7 @@ namespace test {
             C: # Color
             float(R), float(G), float(B), float(a) -> m_dimensions
             S: # Sector
-            float(sectorID),float(sectorFloor), float(min_h), float(max_h) -> m_sectorID, m_sectorFloor, m_heights
+            float(sectorID),float(sectorFloor), float(sectorCeiling), float(min_h), float(max_h) -> m_sectorID, m_sectorFloor, m_heights
             P1: # Point1
             float(x), float(z)
             P2: # Point2
@@ -312,8 +320,9 @@ namespace test {
                 {
                     getline(stream, line);
                     std::vector<std::string> sector = recursiveSearch(line);
-                    m_sectorID = std::stoi(sector[0]);    m_sectorFloor = std::stof(sector[1]);
-                    m_heights[0] = std::stof(sector[2]);  m_heights[1] = std::stof(sector[3]);
+                    m_sectorID = std::stoi(sector[0]);    
+                    m_sectorFloor = std::stof(sector[1]); m_sectorCeiling = std::stof(sector[2]);
+                    m_heights[0] = std::stof(sector[3]);  m_heights[1] = std::stof(sector[4]);
                 }
                 getline(stream, line);
                 if (line.find("P1") != std::string::npos)
@@ -505,23 +514,43 @@ namespace test {
     {
         //ImGui::SliderFloat("Translation X", &xVD, 0.0f, 960.0f);
         //ImGui::SliderFloat("Translation Y", &yVD, 0.0f, 540.0f);
-        ImGui::SliderFloat3("Color/Wall dimensions", m_dimensions, 0.0f, 1.0f);
-        ImGui::InputFloat("Sector Min Height", &m_heights[0]);
-        ImGui::InputFloat("Sector Max Height", &m_heights[1]);
-        ImGui::InputInt("Sector ID", &m_sectorID);
-        ImGui::InputFloat("Sector Floor", &m_sectorFloor);
-        ImGui::InputText("Filename", m_filename, 50);
-        if (ImGui::Button("Save Map"))
+        if (ImGui::TreeNode("FILE MANAGEMENT:"))
         {
-            if (m_filename != "")
-                SaveLines();
+            ImGui::InputText("Filename", m_filename, 50);
+            if (ImGui::Button("Save Map"))
+            {
+                if (m_filename != "")
+                    SaveLines();
+            }
+            if (ImGui::Button("Open Map"))
+            {
+                if (m_filename != "")
+                    LoadLines();
+            }
+
+            ImGui::TreePop();
         }
-        if (ImGui::Button("Open Map"))
+        if (ImGui::TreeNode("DRAWING PARAMETERS:"))
         {
-            if (m_filename != "")
-                LoadLines();
+            ImGui::SliderFloat3("Color/Wall dimensions", m_dimensions, 0.0f, 1.0f);
+            ImGui::InputFloat("Sector Min Height", &m_heights[0]);
+            ImGui::InputFloat("Sector Max Height", &m_heights[1]);
+            ImGui::InputInt("Sector ID", &m_sectorID);
+            ImGui::InputFloat("Sector Floor", &m_sectorFloor);
+            ImGui::InputFloat("Sector Ceiling", &m_sectorCeiling);
+
+            ImGui::TreePop();
         }
-        ImGui::Checkbox("Create a new vertex when drawing?", &m_newVertex);
+        if (ImGui::TreeNode("DRAWING MODES:"))
+        {
+            if (ImGui::Button("Clear vectomap"))
+            {
+                Clear();
+            }
+            ImGui::Checkbox("Create a new vertex when drawing?", &m_newVertex);
+
+            ImGui::TreePop();
+        }
         ImGui::Text("This vecto-map will generate %i vertex", lines.size()*2);
         ImGui::Text("Application average %.3f ms/frame (%.1f FPS)", 1000.0f / ImGui::GetIO().Framerate, ImGui::GetIO().Framerate);
     }

@@ -19,6 +19,7 @@ namespace test {
 		void DrawGridPoints();
 		void DrawLine(float x1, float y1, float x2, float y2);
 		void CreateLine();
+		void Clear();
 		void SaveLines();
 		std::vector<std::string> recursiveSearch(std::string numbers);
 		void LoadLines();
@@ -57,6 +58,7 @@ namespace test {
 		int m_sectorID = 0;
 		int m_nSectors = 0;
 		float m_sectorFloor = 0.0f;
+		float m_sectorCeiling = 0.0f;
 
 		std::ofstream file;
 		char m_path[500] = "./res/";
