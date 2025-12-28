@@ -37,28 +37,31 @@ namespace test {
         }
     }
 
+    std::vector<int> TestVectDraw::screen2Grid(float x1, float y1)
+    {
+        return { int(x1 / gW), int(y1 / gH) };
+    }
+
     void TestVectDraw::DrawLine(float x1, float y1, float x2, float y2)
     {
         /* Convert mouse coords to grid indices */
-        int i1 = int(x1 / gW);
-        int j1 = int(y1 / gH);
-        int i2 = int(x2 / gW);
-        int j2 = int(y2 / gH);
+        std::vector<int> ind1 = screen2Grid(x1, y1);
+        std::vector<int> ind2 = screen2Grid(x2, y2);
 
         // Unblock the clicked tiles
-        m_gridClick[i1][j1] = false;
-        m_gridClick[i2][j2] = false;
+        m_gridClick[ind1[0]][ind1[1]] = false;
+        m_gridClick[ind2[0]][ind2[1]] = false;
 
         // Define line parameters
-        float r = m_dimensions[0]; float g = m_dimensions[1]; float b = m_dimensions[2]; float a = 1.0f;
+        float r = m_dimensions[0]; float g = m_dimensions[1]; float b = m_dimensions[2]; float a = m_dimensions[3];
         m_nSectors = glm::max(m_nSectors, m_sectorID);
 
         /* Create line with 2 points/vertices and define point/vertex parameters */
         /* Convert grid indices to screen coords */
-        float px1 = gW * i1 + gW / 2, py1 = gH * j1 + gH / 2;
-        float px2 = gW * i2 + gW / 2, py2 = gH * j2 + gH / 2;
+        float px1 = gW * ind1[0] + gW / 2, py1 = gH * ind1[1] + gH / 2;
+        float px2 = gW * ind2[0] + gW / 2, py2 = gH * ind2[1] + gH / 2;
         /* P1 */
-        if (m_gridIBO[i1][j1] == -1 || m_newVertex)
+        if (m_gridIBO[ind1[0]][ind1[1]] == -1 || m_newVertex)
         {
             lines.push_back(BatchVertex{
                 { px1, py1, 0.0f},
@@ -66,11 +69,11 @@ namespace test {
                 {m_heights[0], m_heights[1]},
                 {float(m_sectorID), m_sectorFloor, m_sectorCeiling}
                 });
-            m_gridIBO[i1][j1] = m_gridIndex;
+            m_gridIBO[ind1[0]][ind1[1]] = m_gridIndex;
             m_gridIndex++;
         }
         /* P2 */
-        if (m_gridIBO[i2][j2] == -1 || m_newVertex)
+        if (m_gridIBO[ind2[0]][ind2[1]] == -1 || m_newVertex)
         {
             lines.push_back(BatchVertex{
                 { px2, py2, 0.0f },
@@ -78,12 +81,12 @@ namespace test {
                 {m_heights[0], m_heights[1]},
                 { float(m_sectorID), m_sectorFloor, m_sectorCeiling}
                 });
-            m_gridIBO[i2][j2] = m_gridIndex;
+            m_gridIBO[ind2[0]][ind2[1]] = m_gridIndex;
             m_gridIndex++;
         }
 
-        m_linesIndices.push_back(m_gridIBO[i1][j1]);
-        m_linesIndices.push_back(m_gridIBO[i2][j2]);
+        m_linesIndices.push_back(m_gridIBO[ind1[0]][ind1[1]]);
+        m_linesIndices.push_back(m_gridIBO[ind2[0]][ind2[1]]);
         n_lines += 1;
 
         /* Create Normal guide lines (right->left = down, left->right = up) */
@@ -113,65 +116,96 @@ namespace test {
         n_normalLines += 1;
     }
 
+    void TestVectDraw::DrawAcknowledgementLine(float x1, float y1, float x2, float y2)
+    {
+        /* Convert mouse coords to grid indices */
+        std::vector<int> ind1 = screen2Grid(x1, y1);
+        std::vector<int> ind2 = screen2Grid(x2, y2);
+        float px1 = gW * ind1[0] + gW / 2, py1 = gH * ind1[1] + gH / 2;
+        float px2 = gW * ind2[0] + gW / 2, py2 = gH * ind2[1] + gH / 2;
+
+        acknowledgementLine.push_back(BatchVertex{
+            {px1, py1, 0.0f},
+            {m_dimensions[0], m_dimensions[1], m_dimensions[2], m_dimensions[3] / 2},
+            {0.0f, 0.0f},
+            {0.0f, 0.0f, 0.0f}
+            });
+        acknowledgementLine.push_back(BatchVertex{
+            {px2, py2, 0.0f},
+            {m_dimensions[0], m_dimensions[1], m_dimensions[2], m_dimensions[3] / 2},
+            {0.0f, 0.0f},
+            {0.0f, 0.0f, 0.0f}
+            });
+    }
+
+    void TestVectDraw::EraseLastLine()
+    {
+        n_lines--;
+        n_normalLines--;
+
+        bool lineUnique = true;
+        for (unsigned int l = 0; l < 2; l++)
+        {
+            lineUnique = true;
+            for (unsigned int i = 0; i < m_linesIndices.size() - 1 - l; i++)
+            {
+                if (m_linesIndices[i] == m_linesIndices[m_linesIndices.size() - 1 - l])
+                {
+                    lineUnique = false;
+                    break;
+                }
+            }
+            if (lineUnique)
+            {
+                /* Convert mouse coords to grid indices */
+                std::vector<int> ind = screen2Grid(lines.back().Position.x, lines.back().Position.y);
+                m_gridIBO[ind[0]][ind[1]] = -1;
+                m_gridIndex--;
+                lines.pop_back();
+            }
+        }
+        m_linesIndices.pop_back();
+        m_linesIndices.pop_back();
+        normalLines.pop_back();
+        normalLines.pop_back();
+        m_normalLinesIndices.pop_back();
+        m_normalLinesIndices.pop_back();
+    }
+
     void TestVectDraw::CreateLine()
     {
         /* Get mouse position */
         xVD = ImGui::GetIO().MousePos.x;
         yVD = m_height - ImGui::GetIO().MousePos.y;
-        int i = int(xVD / gW);
-        int j = int(yVD / gH);
+        /* Convert mouse coords to grid indices */
+        std::vector<int> ind = screen2Grid(xVD, yVD);
         /* Check Ctrl and right click */
         if (ImGui::GetIO().KeyCtrl && ImGui::GetIO().MouseReleased[1])
         {
             /* Delete last line */
             if (n_lines != 0)
             {
-                n_lines--;
-                n_normalLines--;
-
-                bool lineUnique = true;
-                for (unsigned int l = 0; l < 2; l++)
-                {
-                    lineUnique = true;
-                    for (unsigned int i = 0; i < m_linesIndices.size()-1-l; i++)
-                    {
-                        if (m_linesIndices[i] == m_linesIndices[m_linesIndices.size()-1-l])
-                        {
-                            lineUnique = false;
-                            break;
-                        }
-                    }
-                    if (lineUnique)
-                    {
-                        int i1 = int(lines.back().Position.x / gW);
-                        int j1 = int(lines.back().Position.y / gH);
-                        m_gridIBO[i1][j1] = -1;
-                        m_gridIndex--;
-                        lines.pop_back();
-                    }
-                }
-                m_linesIndices.pop_back();
-                m_linesIndices.pop_back();
-                normalLines.pop_back();
-                normalLines.pop_back();
-                m_normalLinesIndices.pop_back();
-                m_normalLinesIndices.pop_back();
+                EraseLastLine();
             }
         }
         /* Check first or second click (they must be on different tiles) */
-        if (ImGui::GetIO().MouseReleased[1] && !m_gridClick[i][j])
+        if (ImGui::GetIO().MouseReleased[1] && !m_gridClick[ind[0]][ind[1]])
         {
-            m_gridClick[i][j] = true;   // Block the clicked tile
+            m_gridClick[ind[0]][ind[1]] = true;   // Block the clicked tile
             if (x1 == -1 && y1 == -1)
             {
                 x1 = xVD;   y1 = yVD;   // Set pos1
-                //std::cout << "Coords: " << i << "," << j << std::endl;
             }
             else
             {
                 x2 = xVD;   y2 = yVD;   // Set pos2
-                //std::cout << "Coords: " << i << "," << j << std::endl;
             }
+        }
+        acknowledgementLine.clear();
+        /* If only pos1 is set, Draw the aknowledgement line */
+        if (x1 != -1 && y1 != -1)
+        {
+            DrawAcknowledgementLine(x1, y1, xVD, yVD);
         }
         /* If pos2 is set, Draw the line and reset everything */
         if (x2 != -1 && y2 != -1)
@@ -189,12 +223,15 @@ namespace test {
         int rows = 1920 / gW + 1;   int cols = 1080 / gH + 1;
         for (int i = 0; i < rows; i++)
         {
-            std::vector<int> aux;
+            std::vector<int> auxIBO;
+            std::vector<bool> auxClick;
             for (int j = 0; j < cols; j++)
             {
-                aux.push_back(-1);
+                auxIBO.push_back(-1);
+                auxClick.push_back(false);
             }
-            m_gridIBO.push_back(aux);
+            m_gridIBO.push_back(auxIBO);
+            m_gridClick.push_back(auxClick);
         }
         n_lines = 0;
         n_normalLines = 0;
@@ -213,7 +250,7 @@ namespace test {
         file = std::ofstream(path.c_str());
         float r, g, b, a = 1.0f;
         float sectorID, sectorFloor, sectorCeiling, min_h, max_h;
-        float px1, py1, indexVBO1;
+        float px1, py1;
         float px2, py2;
         // Save number of sectors:
         file << "N points: " << std::endl;
@@ -226,7 +263,7 @@ namespace test {
             /* Load line parameters */
             unsigned int ind = m_linesIndices[i];
             unsigned int ind2 = m_linesIndices[i+1];
-            r = lines[ind].Color.r;   g = lines[ind].Color.g;   b = lines[ind].Color.b;
+            r = lines[ind].Color.r;   g = lines[ind].Color.g;   b = lines[ind].Color.b; a = lines[ind].Color.a;
             sectorID = lines[ind].Normal.x;   sectorFloor = lines[ind].Normal.y;    sectorCeiling = lines[ind].Normal.z;
             min_h = lines[ind].Texture.x;     max_h = lines[ind].Texture.y;
             px1 = (lines[ind].Position.x - gW/2) / gW;       py1 = (lines[ind].Position.y - gH/2) / gH;
@@ -236,7 +273,7 @@ namespace test {
             file << "W: " << std::endl;
             // Color:   R, G, B, a
             file << "C:" << std::endl;
-            file << std::to_string(r) << " " << std::to_string(g) << " " << std::to_string(b) << std::endl;
+            file << std::to_string(r) << " " << std::to_string(g) << " " << std::to_string(b) << " " << std::to_string(a) << std::endl;
             // Sector:  sectorID, sectorFloor, sectorCeiling, min height, max height
             file << "S:" << std::endl;
             file << std::to_string(sectorID) << " " << std::to_string(sectorFloor) << " " << std::to_string(sectorCeiling) << " ";
@@ -313,7 +350,8 @@ namespace test {
                 {
                     getline(stream, line);
                     std::vector<std::string> color = recursiveSearch(line);
-                    m_dimensions[0] = std::stof(color[0]);  m_dimensions[1] = std::stof(color[1]); m_dimensions[2] = std::stof(color[2]);
+                    m_dimensions[0] = std::stof(color[0]);  m_dimensions[1] = std::stof(color[1]); 
+                    m_dimensions[2] = std::stof(color[2]);  m_dimensions[3] = std::stof(color[3]);
                 }
                 getline(stream, line);
                 if (line.find("S") != std::string::npos)
@@ -349,17 +387,8 @@ namespace test {
         m_View(glm::translate(glm::mat4(1.0f), glm::vec3(0, 0, 0))),
         m_translationA(1, 1, 0)
     {
-        /* Init grid variables */
-        int rows = 1920 / gW + 1;   int cols = 1080 / gH + 1;
-        for (int i = 0; i < rows; i++)
-        {
-            std::vector<bool> aux;
-            for (int j = 0; j < cols; j++)
-            {
-                aux.push_back(false);
-            }
-            m_gridClick.push_back(aux);
-        }
+        Clear();
+        /* Draw grid of points */
         DrawGridPoints();
 
         /* Set up of OpenGL flags */
@@ -370,20 +399,6 @@ namespace test {
         unsigned int offset = 0;
 
         /* Set up point index buffer */
-        unsigned int pointIndices[MaxIndexCount];
-        for (size_t i = 0; i < MaxIndexCount; i += 6)
-        {
-            pointIndices[i + 0] = 0 + offset;
-            pointIndices[i + 1] = 1 + offset;
-            pointIndices[i + 2] = 2 + offset;
-
-            pointIndices[i + 3] = 2 + offset;
-            pointIndices[i + 4] = 3 + offset;
-            pointIndices[i + 5] = 0 + offset;
-
-            offset += 4;
-        }
-        offset = 0;
         for (size_t i = 0; i < MaxIndexCount; i += 6)
         {
             m_pointsIndices.push_back(0 + offset);
@@ -396,30 +411,10 @@ namespace test {
 
             offset += 4;
         }
-        m_PointsIndexBuffer = std::make_unique<BatchIndexBuffer>(pointIndices, MaxIndexCount);
-        
-        /* Set up draw index grid */
-        for (int i = 0; i < rows; i++)
-        {
-            std::vector<int> aux;
-            for (int j = 0; j < cols; j++)
-            {
-                aux.push_back(-1);
-            }
-            m_gridIBO.push_back(aux);
-        }
+        m_PointsIndexBuffer = std::make_unique<BatchIndexBuffer>(m_pointsIndices.data(), MaxIndexCount);
 
         /* Set up lines index buffer */
-        offset = 0;
-        unsigned int linesIndices[MaxIndexCount];
-        for (size_t i = 0; i < MaxIndexCount; i += 2)
-        {
-            linesIndices[i + 0] = 0 + offset;
-            linesIndices[i + 1] = 1 + offset;
-
-            offset += 2;
-        }
-        m_LinesIndexBuffer = std::make_unique<BatchIndexBuffer>(linesIndices, MaxIndexCount);
+        m_LinesIndexBuffer = std::make_unique<BatchIndexBuffer>(m_linesIndices.data(), MaxIndexCount);
         /* Set up of vertex buffer */
         m_VertexBuffer = std::make_unique<BatchVertexBuffer>(MaxVertexCount);
         /* Set up of vertex buffer layout */
@@ -508,6 +503,21 @@ namespace test {
             m_VertexBuffer->Bind(normalLines);
             renderer.Draw(GL_LINES, *m_VAO, *m_LinesIndexBuffer, *m_Shader);
         }
+        /* Draw acknowledgement lines while drawing */
+        if (!acknowledgementLine.empty())
+        {
+            
+            glm::mat4 model = glm::translate(glm::mat4(1.0f), m_translationA);
+            glm::mat4 mvp = m_Proj * m_View * model;
+            //proj = glm::ortho(-2.0f + cos(r), 2.0f + cos(r), -1.5f + sin(r), 1.5f + sin(r), -1.0f, 1.0f);
+            m_Shader->Bind();
+            m_Shader->SetUniformMat4f("u_MVP", mvp);
+
+            m_LinesIndexBuffer->Bind({0, 1});
+            m_LinesIndexBuffer->SetCount(2);
+            m_VertexBuffer->Bind(acknowledgementLine);
+            renderer.Draw(GL_LINES, *m_VAO, *m_LinesIndexBuffer, *m_Shader);
+        }
     }
 
     void TestVectDraw::OnImGuiRender()
@@ -532,7 +542,7 @@ namespace test {
         }
         if (ImGui::TreeNode("DRAWING PARAMETERS:"))
         {
-            ImGui::SliderFloat3("Color/Wall dimensions", m_dimensions, 0.0f, 1.0f);
+            ImGui::SliderFloat4("Color/Wall dimensions", m_dimensions, 0.0f, 1.0f);
             ImGui::InputFloat("Sector Min Height", &m_heights[0]);
             ImGui::InputFloat("Sector Max Height", &m_heights[1]);
             ImGui::InputInt("Sector ID", &m_sectorID);

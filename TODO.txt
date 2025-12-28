@@ -1,4 +1,5 @@
+- The optimised drawing can't be opened
 - Add drawing layers
-- Add visible line while drawing
+- Add visible line while drawing = acknowledgement line [X]
 - Delete .libs from lib folders
 - Finish the README.md
