@@ -19,6 +19,10 @@ namespace test {
     const float gW = 35;
     const float gH = 35;
 
+    /* --------------------------- */
+    /* DRAWING & ERASING FUNCTIONS */
+    /* --------------------------- */
+
     void TestVectDraw::DrawGridPoints()
     {
         float r = 1.0f; float g = 1.0f; float b = 1.0f; float a = 1.0f;
@@ -57,34 +61,50 @@ namespace test {
         m_nSectors = glm::max(m_nSectors, m_sectorID);
 
         /* Create line with 2 points/vertices and define point/vertex parameters */
-        /* Convert grid indices to screen coords */
+        // Convert grid indices to screen coords
         float px1 = gW * ind1[0] + gW / 2, py1 = gH * ind1[1] + gH / 2;
         float px2 = gW * ind2[0] + gW / 2, py2 = gH * ind2[1] + gH / 2;
-        /* P1 */
-        if (m_gridIBO[ind1[0]][ind1[1]] == -1 || m_newVertex)
-        {
-            lines.push_back(BatchVertex{
+        // Create the batchvertex considering the selected parameters
+        BatchVertex bv1 = {
                 { px1, py1, 0.0f},
                 { r, g, b, a },
                 {m_heights[0], m_heights[1]},
                 {float(m_sectorID), m_sectorFloor, m_sectorCeiling}
-                });
-            m_gridIBO[ind1[0]][ind1[1]] = m_gridIndex;
-            m_gridIndex++;
-        }
-        /* P2 */
-        if (m_gridIBO[ind2[0]][ind2[1]] == -1 || m_newVertex)
-        {
-            lines.push_back(BatchVertex{
+        };
+        BatchVertex bv2 = {
                 { px2, py2, 0.0f },
                 { r, g, b, a },
                 {m_heights[0], m_heights[1]},
                 { float(m_sectorID), m_sectorFloor, m_sectorCeiling}
-                });
+        };
+        bool newVertex = m_newVertex;
+        
+        if (m_gridIBO[ind1[0]][ind1[1]] != -1 && !newVertex)    // There exists a vertex in ind1.x,ind1.y
+        {
+            if (!(lines[m_gridIBO[ind1[0]][ind1[1]]] == bv1))   // But it is not the same vertex (different color, normal, etc.)
+                newVertex = true;                               // Force to create a new batchvertex in the lines vector
+        }
+        /* Create new batchvertex P1 */
+        if (m_gridIBO[ind1[0]][ind1[1]] == -1 || newVertex)
+        {
+            lines.push_back(bv1);
+            m_gridIBO[ind1[0]][ind1[1]] = m_gridIndex;
+            m_gridIndex++;
+        }
+        newVertex = m_newVertex;
+        if (m_gridIBO[ind2[0]][ind2[1]] != -1 && !newVertex)    // There exists a vertex in ind2.x,ind2.y
+        {
+            if (!(lines[m_gridIBO[ind2[0]][ind2[1]]] == bv2))   // But it is not the same vertex (different color, normal, etc.)
+                newVertex = true;                               // Force to create a new batchvertex in the lines vector
+        }
+        /* Create new batchvertex P2 */
+        if (m_gridIBO[ind2[0]][ind2[1]] == -1 || newVertex)
+        {
+            lines.push_back(bv2);
             m_gridIBO[ind2[0]][ind2[1]] = m_gridIndex;
             m_gridIndex++;
         }
-
+        // Add the corresponding index of the vertex that will be passed to the IBO
         m_linesIndices.push_back(m_gridIBO[ind1[0]][ind1[1]]);
         m_linesIndices.push_back(m_gridIBO[ind2[0]][ind2[1]]);
         n_lines += 1;
@@ -242,6 +262,10 @@ namespace test {
         m_normalLinesIndices.clear();
     }
 
+    /* ------------------------ */
+    /* SAVE & LOADING FUNCTIONS */
+    /* ------------------------ */
+
     void TestVectDraw::SaveLines()
     {
         file.close();
@@ -381,6 +405,10 @@ namespace test {
             }
         }
     }
+
+    /* -------------- */
+    /* TEST FUNCTIONS */
+    /* -------------- */
 
     TestVectDraw::TestVectDraw()
         : m_Proj(glm::ortho(0.0f, 960.0f, 0.0f, 540.0f, -1.0f, 1.0f)),

@@ -55,7 +55,7 @@ namespace test {
 		std::vector<std::vector<bool>> m_gridClick;			// Grid to check clicks
 		std::vector<std::vector<int>> m_gridIBO;			// Grid of IBO (at position x,y -> index of VBO where the point(x,y) is located)
 		int m_gridIndex = 0;								// Aux var to add new vertex to the VBO
-		bool m_newVertex = true;							// If true, every new point is a new vertex in the VBO
+		bool m_newVertex = false;							// If true, every new point is a new vertex in the VBO
 		float x1=-1, y1=-1, x2=-1, y2=-1;					// Mouse coord for the first and second click
 		float m_dimensions[4] = {1.0f, 1.0f, 1.0f, 1.0f};	// Selected color
 		float m_heights[2] = { 0.0f, 5.0f };				// Selected min/max height
