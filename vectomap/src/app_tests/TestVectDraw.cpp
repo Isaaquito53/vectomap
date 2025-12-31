@@ -64,6 +64,8 @@ namespace test {
         // Convert grid indices to screen coords
         float px1 = gW * ind1[0] + gW / 2, py1 = gH * ind1[1] + gH / 2;
         float px2 = gW * ind2[0] + gW / 2, py2 = gH * ind2[1] + gH / 2;
+        /*Add the line to the BSP tree */
+        BSPRoot.AddLine({ px1,py1 }, { px2,py2 });
         // Create the batchvertex considering the selected parameters
         BatchVertex bv1 = {
                 { px1, py1, 0.0f},
@@ -163,6 +165,13 @@ namespace test {
         n_lines--;
         n_normalLines--;
 
+        std::vector<Vec2> lineErased;
+        Vec3 pointErased = lines[m_linesIndices[m_linesIndices.size() - 1]].Position;
+        lineErased.push_back({ pointErased.x, pointErased.y });
+        pointErased = lines[m_linesIndices[m_linesIndices.size() - 2]].Position;
+        lineErased.push_back({ pointErased.x, pointErased.y });
+        BSPRoot.DeleteLine(lineErased[1], lineErased[0]); // line[1] is actually p2 and line[0] p1
+
         bool lineUnique = true;
         for (unsigned int l = 0; l < 2; l++)
         {
@@ -184,6 +193,7 @@ namespace test {
                 lines.pop_back();
             }
         }
+
         m_linesIndices.pop_back();
         m_linesIndices.pop_back();
         normalLines.pop_back();
@@ -199,8 +209,13 @@ namespace test {
         yVD = m_height - ImGui::GetIO().MousePos.y;
         /* Convert mouse coords to grid indices */
         std::vector<int> ind = screen2Grid(xVD, yVD);
+        /* Mouse collision */
+        float px1 = gW * ind[0] + gW / 2, py1 = gH * ind[1] + gH / 2;
+        //if (ImGui::GetIO().KeyAlt)
+        m_halfSpaceTest = BSPRoot.CheckPoint({ px1, py1 });
         /* Check Ctrl and right click */
-        if (ImGui::GetIO().KeyCtrl && ImGui::GetIO().MouseReleased[1])
+        
+        if (ImGui::IsKeyReleased(ImGui::GetKeyIndex(ImGuiKey_Shift)))
         {
             /* Delete last line */
             if (n_lines != 0)
@@ -260,6 +275,7 @@ namespace test {
         m_linesIndices.clear();
         normalLines.clear();
         m_normalLinesIndices.clear();
+        BSPRoot.Clear();
     }
 
     /* ------------------------ */
@@ -406,6 +422,38 @@ namespace test {
         }
     }
 
+    void TestVectDraw::HalfSpaceTest() 
+    {
+        m_halfSpaceTest = true;
+        /* Get mouse position */
+        xVD = ImGui::GetIO().MousePos.x;
+        yVD = m_height - ImGui::GetIO().MousePos.y;
+        
+        // For each line
+        for (unsigned int i = 0; i < m_linesIndices.size(); i += 2)
+        {
+            // Get P1 of the line
+            unsigned int ind = m_linesIndices[i];
+            unsigned int ind2 = m_linesIndices[i+1];
+            BatchVertex p1 = lines[ind];
+            BatchVertex p2 = lines[ind2];
+            // V = P1-MousePoint
+            Vec2 v = { p1.Position.x - xVD, p1.Position.y - yVD };
+            // Create Normal line 
+            glm::vec3 norm = glm::normalize(glm::cross(
+                glm::vec3(p1.Position.x - p2.Position.x, p1.Position.y - p2.Position.y, 0.0f),
+                glm::vec3(p2.Position.x - p2.Position.x, p2.Position.y - p2.Position.y, 1.0f)));
+            // if N·V (dot product) < 0 --> m_halfSpaceTest = false
+            float dotProduct = glm::dot(glm::vec2(norm.x, norm.y), glm::vec2(v.x, v.y));
+            std::cout << "Norms: " << norm.x << "," << norm.y << std::endl;
+            if (dotProduct > 10)
+            {
+                m_halfSpaceTest = false;
+                break;
+            }
+        }
+    }
+
     /* -------------- */
     /* TEST FUNCTIONS */
     /* -------------- */
@@ -480,6 +528,7 @@ namespace test {
 
     void TestVectDraw::OnRender()
     {
+        //HalfSpaceTest();
         /* Reset the needed OpenGL flags */
         GLCall(glClearColor(0.0f, 0.0f, 0.0f, 0.0f));
         GLCall(glClear(GL_COLOR_BUFFER_BIT));
@@ -589,6 +638,7 @@ namespace test {
 
             ImGui::TreePop();
         }
+        ImGui::Checkbox("Half Space Test (Front=True, Back=False)", &m_halfSpaceTest);
         ImGui::Text("This vecto-map will generate %i vertex", lines.size()*2);
         ImGui::Text("Application average %.3f ms/frame (%.1f FPS)", 1000.0f / ImGui::GetIO().Framerate, ImGui::GetIO().Framerate);
     }

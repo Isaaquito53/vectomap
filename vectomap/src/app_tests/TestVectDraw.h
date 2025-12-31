@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Test.h"
+#include "BSP.h"
 
 #include "batch/BatchVertexBuffer.h"
 #include "batch/BatchVertexBufferLayout.h"
@@ -9,7 +10,7 @@
 #include <fstream>
 
 namespace test {
-	
+
 	class TestVectDraw :public Test
 	{
 	public:
@@ -26,6 +27,7 @@ namespace test {
 		void SaveLines();
 		std::vector<std::string> recursiveSearch(std::string numbers);
 		void LoadLines();
+		void HalfSpaceTest();
 
 		void OnWindowUpdate(float width, float height) override;
 		void OnUpdate(float deltaTime) override;
@@ -67,5 +69,10 @@ namespace test {
 		std::ofstream file;									// Aux var to control the opened file
 		char m_path[500] = "./res/";						// Path where the file is located/saved
 		char m_filename[500] = "";							// Aux var to store the file name
+
+		bool m_halfSpaceTest = true;
+		BSPNode BSPRoot;
+
+		float m_controlTime = 0.0f;
 	};
 }
