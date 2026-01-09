@@ -58,7 +58,7 @@ You can change the color of your lines by setting different values for the *Colo
 ### Drawing modes:
 - **Clear vectomap:** Deletes all the lines of the map.
 - **Create a new vertex when drawing?:** If true, this makes that vectomap saves a vertex for every initial or ending point of a line. If false, vectomap will has a little optimisation by not creating a new vertex if there ealready exists one on the same position.
-### More Features (this can change, because of maybe a want to aim different things with vectomap):
+### More Features (this can change, because maybe I want to aim different things with vectomap):
 - **Half Space Test:** this is a collision detector, made using a BSP. If you are in front of all the normal lines of the map, the checkbox turns on, otherwise false.
 
 ## How to add/change features/parameters on _vectomap_?:
