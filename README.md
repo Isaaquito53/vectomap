@@ -48,7 +48,7 @@ Onec you have generated the projects and solution, you can follow the next steps
 ## How to use _vectomap_?:
 ### Controls:
 - **Draw Lines:** You can draw a line by *right_clicking* on the screen. It will appear a new *guide line*, starting from the nearest point that you have clicked and ending to the mouse position. If you click a new position (a new point) you will create a line. This line shows its *normal line*, necessary for things like collision detection or lightning.
-- **Delete Lines:**You can delete the last line by pressing *Shift*.
+- **Delete Lines:** You can delete the last line by pressing *Shift*.
 ### File management:
 - **Save Map:** *Fill the Input box* to give your map a name (ended with .txt). This will save your map as a .txt inside "vectomap/res".
 - **Load Map:** *Fill the Input box* with the name of the map that you want to open (ended with .txt and existing inside "vectomap/res"). This will delete the current map and load the map from the Input box.
@@ -56,7 +56,7 @@ Onec you have generated the projects and solution, you can follow the next steps
 Some of these parameters make sense only if vectomap is used with a interpreter.
 You can change the color of your lines by setting different values for the *Color/Wall dimension sliders*.
 ### Drawing modes:
-- **Clear vectomap:** deletes all the lines of the map.
+- **Clear vectomap:** Deletes all the lines of the map.
 - **Create a new vertex when drawing?:** If true, this makes that vectomap saves a vertex for every initial or ending point of a line. If false, vectomap will has a little optimisation by not creating a new vertex if there ealready exists one on the same position.
 ### More Features (this can change, because of maybe a want to aim different things with vectomap):
 - **Half Space Test:** this is a collision detector, made using a BSP. If you are in front of all the normal lines of the map, the checkbox turns on, otherwise false.
@@ -64,7 +64,7 @@ You can change the color of your lines by setting different values for the *Colo
 ## How to add/change features/parameters on _vectomap_?:
 - You can add new control variables at the end of "TestVectDraw.h" and make them dynamic by adding ImGui code at the end of "TestVectDraw.cpp", inside "OnImGuiRender()".
 - You can change the parameters that are saved in a vertex by setting them in "TestVectDraw.cpp", inside the "DrawLine" function. Make sure that you also change the map saving (SaveLines()) and the map opening (LoadLines()).
-Feel free to add new things and improve vectomap!
+- Feel free to add new things and improve vectomap!
 ---
 
 ## Credits and References:
