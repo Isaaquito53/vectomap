@@ -1,6 +1,2 @@
-- Tests BSP (line separation and delete node when deleting line)
-- The optimised drawing can't be opened [fixed]
 - Add drawing layers
-- Add visible line while drawing = acknowledgement line [X]
-- Delete .libs from lib folders
 - Finish the README.md

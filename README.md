@@ -18,6 +18,20 @@ vendor/bin/premake
 ```
 3. Double-click on the *GenerateProjects.bat* of the root folder. This will execute the *premake5.lua* that will generate the projects and solution.
 
+## External libraries:
+
+This project uses some external libraries:
+1. GLFW 3.4 (https://www.glfw.org/):
+    - Copy the following files in **"Core/include/GLFW"**: *glfw3.h* and *glfw3native.h*.
+    - Copy the following files in **"Core/lib/GLFW/lib-vc2022"**: *glfw3.lib* and *glfw3_mt.lib*
+2. GLEW 2.1.0 (https://glew.sourceforge.net/):
+    - Copy the following files in **"Core/include/GL"**: *eglew.h*, *glew.h*, *glxew.h* and *wglew.h*.
+    - Copy the following files in **"Core/lib/GL/Win32"**: *glew32.lib* and *glew32s.lib*
+3. GLM last version (https://github.com/g-truc/glm):
+    Copy all the content inside **"Core/src/vendor/glm"**
+4. ImGUI 1.60 (https://github.com/ocornut/imgui):
+    Copy all the content except the main inside **"Core/src/vendor/imgui"**
+
 ## _vectomap_ Execution:
 
 Onec you have generated the projects and solution, you can follow the next steps:
