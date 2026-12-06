@@ -1,6 +1,6 @@
 # vectomap
 
-I created **vectomap** in order to make my life easier when I create 3D environments for my OpenGL graphics engine.
+I created **vectomap** as a 2D vector drawing tool that can be used to create maps and interpret them using OpenGL.
 
 I took inspiration on the map editor of **DOOM** and it works in a similar but more reduced and simple way.
 
